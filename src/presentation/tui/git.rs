@@ -1,23 +1,12 @@
 //! Git tab — state, gitui-style sub-tab keys, and git operations.
 //! Rendering lives in `git_render.rs`.
 
-use super::app::{FilesTuiApp, GitTab, View};
+use super::app::{GitApp, GitTab};
 
-impl FilesTuiApp {
-    /// Switch between the Files and Git tabs; refreshes git on entry.
-    pub(crate) fn toggle_view(&mut self) {
-        self.view = match self.view {
-            View::Git => View::Files,
-            _ => View::Git,
-        };
-        if self.view == View::Git {
-            self.refresh_git();
-        }
-    }
-
+impl GitApp {
     /// Reload the git status snapshot for the current directory.
     pub(crate) fn refresh_git(&mut self) {
-        match self.git.status(self.uc.cwd()) {
+        match self.git.status(self.cwd()) {
             Ok(report) => {
                 self.git_dir = report.root.clone();
                 let n = report.entries.len();
@@ -30,7 +19,7 @@ impl FilesTuiApp {
             Err(e) => {
                 self.git_error = e.to_string();
                 self.git_report = None;
-                self.git_dir = self.uc.cwd().to_path_buf();
+                self.git_dir = self.cwd().to_path_buf();
             }
         }
         self.refresh_branches();
@@ -63,10 +52,6 @@ impl FilesTuiApp {
             }
             KeyCode::BackTab => {
                 self.cycle_git_tab(-1);
-                return;
-            }
-            KeyCode::Char('t') | KeyCode::Esc if !self.git_branch_new && !self.git_stash_new => {
-                self.toggle_view();
                 return;
             }
             _ => {}

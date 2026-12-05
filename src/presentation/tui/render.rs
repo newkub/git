@@ -1,217 +1,71 @@
-//! Render pass — frame layout, chrome (header/status/hints/input), overlays.
-//! Pane bodies live in `panes.rs`.
+//! Frame rendering — git dashboard + footer hints + toasts + help overlay.
 
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
+use ratatui::style::Style;
 use ratatui::text::Line;
-use ratatui::widgets::{Paragraph, Widget};
+use ratatui::widgets::{Clear, Paragraph, Widget};
 use ratatui::Frame;
-use ratatui_ui::{Breadcrumbs, StatusBar};
 
-use super::app::{FilesTuiApp, Mode};
-use super::meta;
+use super::app::GitApp;
 
-impl FilesTuiApp {
-    /// Draw the whole UI into `frame`.
+const FOOTER: &str =
+    " ?:help · q:quit · Tab/1-6:sub-tab · j/k:move · Space:stage · c:commit · p:push · R:refresh";
+
+impl GitApp {
+    /// Draw the whole frame.
     pub(crate) fn render(&mut self, frame: &mut Frame<'_>) {
-        let area = frame.area();
         self.mouse_zones.clear();
-        self.refresh_tree_rows();
-        self.update_preview();
-
-        let has_input = !matches!(
-            self.mode,
-            Mode::Normal | Mode::Palette | Mode::FilePick | Mode::TaskPick
-        );
-        let show_tabs = self.settings.get("ui.tab_bar", "on") == "on";
-        // Footer defaults off — live info lives in Settings › Info.
-        let show_footer = self.settings.get("ui.footer", "off") == "on";
-        let mut v = Vec::new();
-        if show_tabs {
-            v.push(Constraint::Length(1)); // tab bar
-        }
-        v.push(Constraint::Length(1)); // header
-        v.push(Constraint::Min(0));
-        if has_input {
-            v.push(Constraint::Length(1));
-        }
-        if show_footer {
-            v.extend([Constraint::Length(1), Constraint::Length(1)]);
-        }
-        let cols = Layout::default()
+        let area = frame.area();
+        let v = Layout::default()
             .direction(Direction::Vertical)
-            .constraints(v)
+            .constraints([Constraint::Min(0), Constraint::Length(1)])
             .split(area);
-
-        let mut idx = 0;
-        let tabs_area = show_tabs.then(|| {
-            let a = cols[idx];
-            idx += 1;
-            a
-        });
-        let header = cols[idx];
-        idx += 1;
-        let body = cols[idx];
-        idx += 1;
-        let input_area = if has_input {
-            let a = cols[idx];
-            idx += 1;
-            Some(a)
-        } else {
-            None
-        };
-        let (status_area, hint_area) = if show_footer {
-            (Some(cols[idx]), Some(cols[idx + 1]))
-        } else {
-            (None, None)
-        };
-
-        if let Some(a) = tabs_area {
-            self.render_tabs(a, frame);
+        self.render_git(v[0], frame);
+        Paragraph::new(Line::styled(FOOTER, Style::new().fg(self.theme.muted)))
+            .render(v[1], frame.buffer_mut());
+        self.render_toasts(frame);
+        if self.help_open {
+            self.render_help(frame);
         }
-        self.render_header(header, frame);
-        self.render_body(body, frame);
-        if let Some(a) = input_area {
-            self.render_input(a, frame);
-        }
-        if let Some(a) = status_area {
-            self.render_status(a, frame);
-        }
-        if let Some(a) = hint_area {
-            self.render_hint(a, frame);
-        }
-        self.render_overlays(area, frame);
     }
 
-    fn render_tabs(&mut self, area: Rect, frame: &mut Frame<'_>) {
-        // Icon glyphs — Material Icons / Nerd Font PUA (see AGENTS.md).
-        const ICONS: [&str; 8] = [
-            "\u{f07b}", // files — file-tree
-            "\u{e0b6}", // git — source-branch
-            "\u{f06c}", // agents — robot
-            "\u{e85d}", // tasks — checkbox-marked
-            "\u{e9f4}", // github — github
-            "\u{f15c}", // notes — note-text
-            "\u{e869}", // tools — toolbox
-            "\u{e8b8}", // settings — cog
+    fn render_toasts(&self, frame: &mut Frame<'_>) {
+        let mgr = self.toast_manager();
+        mgr.render(frame.area(), frame.buffer_mut());
+    }
+
+    fn render_help(&self, frame: &mut Frame<'_>) {
+        let area = centered(frame.area(), 64, 18);
+        Clear.render(area, frame.buffer_mut());
+        let block = ratatui::widgets::Block::bordered()
+            .title(" cli-git help ")
+            .border_style(Style::new().fg(self.theme.border));
+        let inner = block.inner(area);
+        block.render(area, frame.buffer_mut());
+        let lines = vec![
+            Line::from("Sub-tabs: 1 status · 2 commit · 3 branch · 4 log · 5 diff · 6 stash"),
+            Line::from("Status : Space stage/unstage · s stash · d drop · x restore · f fetch"),
+            Line::from("        p push · P pull · a stage-all"),
+            Line::from("Commit : type message · Enter commit · A amend · Esc back"),
+            Line::from("Branch : j/k select · Enter checkout · n new · t tag · D delete"),
+            Line::from("        r rebase onto selected"),
+            Line::from("Log    : j/k select · c cherry-pick · v revert"),
+            Line::from("Diff   : j/k select · a all-diff · f follow status selection"),
+            Line::from("Stash  : s push · p pop · d drop"),
+            Line::from("Global : Tab/Shift-Tab cycle sub-tab · ←/→ panel focus · R refresh"),
+            Line::from("        q quit · ? help"),
         ];
-        let mut spans = vec![];
-        let mut x = area.x;
-        for (i, (view, name)) in meta::TABS.iter().enumerate() {
-            if i > 0 {
-                spans.push(ratatui::text::Span::styled("│", self.theme.muted_style()));
-                x += 1;
-            }
-            let label = format!("{} {} {}", ICONS[i], i + 1, name);
-            let w = (label.chars().count() + 2) as u16;
-            let tab_area = Rect::new(x, area.y, w.min(area.right().saturating_sub(x)), 1);
-            self.mouse_zones.push(super::state::MouseZone {
-                area: tab_area,
-                kind: super::state::ZoneKind::Tab(i),
-            });
-            let active = self.view == *view;
-            spans.push(ratatui::text::Span::styled(
-                format!(" {label} "),
-                if active {
-                    self.theme
-                        .primary_style()
-                        .add_modifier(ratatui::style::Modifier::BOLD)
-                } else {
-                    self.theme.muted_style()
-                },
-            ));
-            x += w;
-        }
-        Paragraph::new(Line::from(spans)).render(area, frame.buffer_mut());
+        Paragraph::new(lines).render(inner, frame.buffer_mut());
     }
+}
 
-    fn render_header(&self, area: Rect, frame: &mut Frame<'_>) {
-        let crumbs = Breadcrumbs::new(&self.theme)
-            .segments(meta::breadcrumb_segments(self.uc.cwd()))
-            .separator(" › ");
-        crumbs.render(area, frame.buffer_mut());
-    }
-
-    fn render_input(&self, area: Rect, frame: &mut Frame<'_>) {
-        let prompt = match &self.mode {
-            Mode::Filter => "/ ",
-            Mode::Rename => "rename: ",
-            Mode::BatchRename => "rename {name}/{stem}/{ext}/{n}: ",
-            Mode::New(true) => "new dir: ",
-            Mode::New(false) => "new file: ",
-            Mode::GitCommit => "commit: ",
-            Mode::AgentChat => "msg: ",
-            Mode::TaskNew => "new: ",
-            Mode::NoteNew => "note: ",
-            _ => "",
-        };
-        let line = Line::from(vec![
-            ratatui::text::Span::styled(prompt.to_string(), self.theme.primary_style()),
-            ratatui::text::Span::raw(self.input.clone()),
-            ratatui::text::Span::styled("█", self.theme.primary_style()),
-        ]);
-        Paragraph::new(line).render(area, frame.buffer_mut());
-    }
-
-    fn render_status(&self, area: Rect, frame: &mut Frame<'_>) {
-        let visible = self.uc.visible().len();
-        let total = self.uc.entries().len();
-        let sort = meta::sort_label(self.uc.sort().by, self.uc.sort().order);
-        let hidden = if self.uc.show_hidden() {
-            ""
-        } else {
-            " · hidden off"
-        };
-        let clip = if self.uc.clipboard_len() > 0 {
-            if self.uc.clipboard_cut() {
-                " · cut"
-            } else {
-                " · yanked"
-            }
-        } else {
-            ""
-        };
-        let left = Line::raw(format!(
-            "{total} items ({visible} shown) · sort: {sort}{hidden}{clip}"
-        ));
-        let busy = self.agent_rx.is_some()
-            || self.git_job_rx.is_some()
-            || self.tools_rx.is_some()
-            || self.gh_rx.is_some()
-            || self.ask_busy;
-        let spinner = if busy { "◌ " } else { "" };
-        let approvals = if self.agent_approvals.is_empty() {
-            String::new()
-        } else {
-            format!("⚑{} ", self.agent_approvals.len())
-        };
-        let right = Line::raw(format!("{spinner}{approvals}{}", self.uc.cwd().display()));
-        StatusBar::new(left, &self.theme)
-            .right(right)
-            .render(area, frame.buffer_mut());
-    }
-    fn update_preview(&mut self) {
-        let target = self.preview_target();
-        let path = target.as_ref().map(|e| e.path.clone());
-        if path == self.preview_path {
-            return;
-        }
-        self.preview_path = path.clone();
-        if let Some(p) = &path {
-            if self.settings.get("lsp.enabled", "on") == "on" {
-                self.lsp.open_file(p);
-            }
-            self.file_git_detail = self.compute_git_detail(p);
-            self.file_blame = self.compute_blame(p);
-        } else {
-            self.file_git_detail = None;
-            self.file_blame = Vec::new();
-        }
-        self.preview = target
-            .as_ref()
-            .map(|e| self.uc.preview_entry(e))
-            .unwrap_or_else(|| self.uc.preview_selected())
-            .ok();
-        self.code_text = self.compute_code_text();
-        self.preview_scroll = 0;
-    }
+fn centered(area: Rect, w: u16, h: u16) -> Rect {
+    let w = w.min(area.width);
+    let h = h.min(area.height);
+    Rect::new(
+        area.x + area.width.saturating_sub(w) / 2,
+        area.y + area.height.saturating_sub(h) / 2,
+        w,
+        h,
+    )
 }

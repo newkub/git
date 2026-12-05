@@ -7,9 +7,9 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Widget};
 use ratatui::Frame;
 
-use super::app::{FilesTuiApp, GitTab};
+use super::app::{GitApp, GitTab};
 
-impl FilesTuiApp {
+impl GitApp {
     pub(crate) fn render_git_branch(&self, area: Rect, frame: &mut Frame<'_>) {
         let title = if self.git_branch_new {
             " Branch — new name ".to_string()

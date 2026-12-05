@@ -1,11 +1,8 @@
-//! # `tui`
+//! # `cli-git`
 //!
-//! Terminal file manager built with [`ratatui`] and the shared
-//! [`ratatui-ui`] design system. Follows Clean Architecture:
-//! `domain` (pure models/operations) → `application` (use cases + ports) →
-//! `adapters` (filesystem/preview/system) → `presentation` (TUI).
-//!
-//! [`ratatui`]: https://docs.rs/ratatui
+//! Standalone git dashboard — ratatui TUI + non-interactive subcommands.
+//! Clean Architecture: `domain` → `application` (use cases + ports) →
+//! `adapters` (git CLI via wrikka-git, JSON settings) → `presentation` (TUI).
 
 pub mod adapters;
 pub mod application;

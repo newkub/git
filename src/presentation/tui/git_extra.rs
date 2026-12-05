@@ -7,10 +7,10 @@ use ratatui::widgets::{Paragraph, Widget};
 use ratatui::Frame;
 use ratatui_ui::Panel;
 
-use super::app::FilesTuiApp;
+use super::app::GitApp;
 use super::theme::selection_bg;
 
-impl FilesTuiApp {
+impl GitApp {
     /// Diff view — colored `+`/`-`/`@@` lines, scoped or full.
     pub(crate) fn render_git_diff(&self, area: Rect, frame: &mut Frame<'_>) {
         let scope = if self.git_diff_all {

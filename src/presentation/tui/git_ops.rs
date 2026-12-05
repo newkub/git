@@ -3,26 +3,9 @@
 
 use ratatui_ui::toast::ToastLevel;
 
-use super::app::FilesTuiApp;
+use super::app::GitApp;
 
-impl FilesTuiApp {
-    /// Refresh per-file git marks for the Files view (abs path → status).
-    pub(crate) fn refresh_file_git(&mut self) {
-        self.file_git.clear();
-        if self.settings.get("files.git_colors", "on") != "on" {
-            return;
-        }
-        self.git_branch.clear();
-        self.git_changes = 0;
-        if let Ok(report) = self.git.status(self.uc.cwd()) {
-            self.git_branch = report.branch.clone();
-            self.git_changes = report.entries.len();
-            for e in report.entries {
-                self.file_git.insert(report.root.join(&e.path), e);
-            }
-        }
-    }
-
+impl GitApp {
     pub(crate) fn git_toggle_stage(&mut self) {
         let Some(report) = &self.git_report else {
             return;
@@ -158,7 +141,7 @@ impl FilesTuiApp {
     }
 }
 
-impl FilesTuiApp {
+impl GitApp {
     /// `A` — amend the last commit keeping its message.
     pub(crate) fn git_commit_amend(&mut self) {
         let dir = self.git_dir.clone();
@@ -172,7 +155,7 @@ impl FilesTuiApp {
     }
 }
 
-impl FilesTuiApp {
+impl GitApp {
     /// `r` in Branch — rebase current branch onto the selected branch.
     pub(crate) fn git_rebase_selected(&mut self) {
         let Some((name, _)) = self.git_branches.get(self.git_branch_sel).cloned() else {

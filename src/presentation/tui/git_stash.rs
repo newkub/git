@@ -2,9 +2,9 @@
 
 use ratatui_ui::toast::ToastLevel;
 
-use super::app::FilesTuiApp;
+use super::app::GitApp;
 
-impl FilesTuiApp {
+impl GitApp {
     /// Stash tab keys — s push, p pop, d drop, j/k move.
     pub(crate) fn git_stash_key(&mut self, key: crossterm::event::KeyEvent) {
         use crossterm::event::KeyCode;

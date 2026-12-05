@@ -2,6 +2,3 @@
 
 pub mod git;
 pub mod models;
-pub mod operations;
-#[cfg(test)]
-mod tests;

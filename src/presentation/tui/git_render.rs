@@ -10,7 +10,7 @@ use ratatui_ui::Panel;
 
 use crate::domain::git::GitFileStatus;
 
-use super::app::{FilesTuiApp, GitTab};
+use super::app::{GitApp, GitTab};
 
 const TABS: &[(&str, GitTab)] = &[
     ("status", GitTab::Status),
@@ -21,7 +21,7 @@ const TABS: &[(&str, GitTab)] = &[
     ("stash", GitTab::Stash),
 ];
 
-impl FilesTuiApp {
+impl GitApp {
     pub(crate) fn render_git(&mut self, area: Rect, frame: &mut Frame<'_>) {
         // 3 columns: sub-tabs | content | info.
         let h = ratatui::layout::Layout::default()

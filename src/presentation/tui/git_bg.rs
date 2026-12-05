@@ -3,9 +3,9 @@
 
 use ratatui_ui::toast::ToastLevel;
 
-use super::app::FilesTuiApp;
+use super::app::GitApp;
 
-impl FilesTuiApp {
+impl GitApp {
     /// Run a long git op on a background thread.
     pub(crate) fn git_bg<F>(&mut self, label: &'static str, f: F)
     where

@@ -2,9 +2,9 @@
 
 use ratatui_ui::toast::ToastLevel;
 
-use super::app::{FilesTuiApp, GitTab};
+use super::app::{GitApp, GitTab};
 
-impl FilesTuiApp {
+impl GitApp {
     pub(crate) fn git_status_key(&mut self, key: crossterm::event::KeyEvent) {
         use crossterm::event::KeyCode;
         let len = self.git_report.as_ref().map_or(0, |r| r.entries.len());
