@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use crate::application::ports::GitOps;
-use crate::domain::git::GitReport;
+use crate::domain::git::{BlameLine, GitReport};
 use crate::shared::kernel::Result;
 
 /// Drives git status/stage/commit/push for the current directory.
@@ -121,6 +121,16 @@ impl<G: GitOps> GitUseCase<G> {
     /// Per-line blame (`author │ content`, first ~300 lines).
     pub fn blame(&self, dir: &Path, path: &str) -> Result<Vec<String>> {
         self.adapter.blame(dir, path)
+    }
+
+    /// Per-line blame entries (`git blame --porcelain`, parsed).
+    pub fn blame_lines(&self, dir: &Path, path: &str) -> Result<Vec<BlameLine>> {
+        self.adapter.blame_lines(dir, path)
+    }
+
+    /// Raw `git` invocation returning stdout.
+    pub fn run_git(&self, dir: &Path, args: &[&str]) -> Result<String> {
+        self.adapter.run_git(dir, args)
     }
 
     /// Last commits touching `path`.

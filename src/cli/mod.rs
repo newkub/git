@@ -2,8 +2,13 @@
 //!
 //! All commands go through the `GitOps` port (`GitUseCase`) so the CLI
 //! and the TUI share the same adapter layer.
+//!
+//! Command implementations live in [`cmds`]; this module owns argv
+//! parsing, dispatch, and shared helpers.
 
-use std::path::{Path, PathBuf};
+mod cmds;
+
+use std::path::PathBuf;
 
 use cli_git::adapters::git::GitAdapter;
 use cli_git::application::git::GitUseCase;
@@ -48,9 +53,10 @@ fn parse(args: &[String]) -> Result<Args, String> {
             a.dir = args.get(i).map(PathBuf::from).ok_or("--dir needs a value")?;
         } else if s == "--json" || s == "-j" {
             a.json = true;
-        } else if let Some(v) = s.strip_prefix("--") {
-            return Err(format!("unknown flag --{v}"));
         } else {
+            // Positional args AND command-level flags (`--staged`,
+            // `--stat`, `-n`, `-f`, …) pass through verbatim — each
+            // subcommand parses its own flags.
             a.positional.push(s.clone());
         }
         i += 1;
@@ -80,12 +86,21 @@ pub fn dispatch(args: &[String]) -> Result<Outcome, String> {
     Ok(Outcome::Done(code))
 }
 
-fn run(uc: &GitUseCase<GitAdapter>, dir: &Path, cmd: &str, rest: &[String], json: bool) -> i32 {
+fn run(
+    uc: &GitUseCase<GitAdapter>,
+    dir: &std::path::Path,
+    cmd: &str,
+    rest: &[String],
+    json: bool,
+) -> i32 {
     let r = match cmd {
-        "status" => cmd_status(uc, dir, json),
-        "diff" => cmd_diff(uc, dir, rest),
-        "log" => cmd_log(uc, dir, rest),
-        "branch" => cmd_branch(uc, dir, rest, json),
+        "status" => cmds::cmd_status(uc, dir, json),
+        "diff" => cmds::cmd_diff(uc, dir, rest),
+        "log" => cmds::cmd_log(uc, dir, rest),
+        "show" => cmds::cmd_show(uc, dir, rest),
+        "blame" => cmds::cmd_blame(uc, dir, rest, json),
+        "restore" => cmds::cmd_restore(uc, dir, rest),
+        "branch" => cmds::cmd_branch(uc, dir, rest, json),
         "checkout" => need(rest, "branch").and_then(|n| k(uc.checkout(dir, n))),
         "new-branch" | "branch-new" => {
             need(rest, "name").and_then(|n| k(uc.create_branch(dir, n)))
@@ -101,26 +116,24 @@ fn run(uc: &GitUseCase<GitAdapter>, dir: &Path, cmd: &str, rest: &[String], json
         "push" => k(uc.push(dir)),
         "fetch" => k(uc.fetch(dir)),
         "pull" => k(uc.pull(dir)),
-        "stash" => cmd_stash(uc, dir, rest),
-        "tags" => match uc.tags(dir) {
-            Ok(tags) => {
-                for t in tags {
-                    println!("{t}");
+        "stash" => cmds::cmd_stash(uc, dir, rest),
+        "tag" => cmds::cmd_tag(uc, dir, rest, json, false),
+        "tags" => cmds::cmd_tag(uc, dir, rest, json, true),
+        "remote" => cmds::cmd_remote(uc, dir, rest, json),
+        "clean" => cmds::cmd_clean(uc, dir, rest),
+        "bisect" => cmds::cmd_bisect(uc, dir, rest),
+        "repo" => {
+            return match uc.repo_root(dir) {
+                Some(root) => {
+                    println!("{}", root.display());
+                    0
                 }
-                return 0;
-            }
-            Err(e) => Err(e.to_string()),
-        },
-        "repo" => match uc.repo_root(dir) {
-            Some(root) => {
-                println!("{}", root.display());
-                return 0;
-            }
-            None => {
-                eprintln!("error: not inside a git repository");
-                return 2;
-            }
-        },
+                None => {
+                    eprintln!("error: not inside a git repository");
+                    2
+                }
+            };
+        }
         _ => {
             eprintln!("unknown command: {cmd}\n");
             print_help();
@@ -137,110 +150,20 @@ fn run(uc: &GitUseCase<GitAdapter>, dir: &Path, cmd: &str, rest: &[String], json
 }
 
 /// Map kernel errors to CLI string errors.
-fn k<T>(r: cli_git::shared::kernel::Result<T>) -> Result<T, String> {
+pub(crate) fn k<T>(r: cli_git::shared::kernel::Result<T>) -> Result<T, String> {
     r.map_err(|e| e.to_string())
 }
 
-fn need<'a>(rest: &'a [String], what: &str) -> Result<&'a str, String> {
-    rest.first()
+pub(crate) fn need<'a>(rest: &'a [String], what: &str) -> Result<&'a str, String> {
+    rest.iter()
+        .find(|s| !s.starts_with('-'))
         .map(String::as_str)
         .ok_or_else(|| format!("missing {what}"))
 }
 
-fn cmd_status(uc: &GitUseCase<GitAdapter>, dir: &Path, json: bool) -> Result<(), String> {
-    let report = uc.status(dir).map_err(|e| e.to_string())?;
-    if json {
-        let entries: Vec<serde_json::Value> = report
-            .entries
-            .iter()
-            .map(|e| {
-                serde_json::json!({
-                    "path": e.path,
-                    "x": e.x,
-                    "y": e.y,
-                    "orig": e.orig_path,
-                })
-            })
-            .collect();
-        println!(
-            "{}",
-            serde_json::json!({
-                "branch": report.branch,
-                "root": report.root,
-                "ahead": report.ahead,
-                "behind": report.behind,
-                "entries": entries,
-            })
-        );
-    } else {
-        println!("{}", report.branch);
-        for e in &report.entries {
-            println!("{} {}", e.badge(), e.path);
-        }
-        println!("-- {} change(s)", report.entries.len());
-    }
-    Ok(())
-}
-
-fn cmd_diff(uc: &GitUseCase<GitAdapter>, dir: &Path, rest: &[String]) -> Result<(), String> {
-    let path = rest.first().map(String::as_str);
-    print!("{}", uc.diff(dir, path).map_err(|e| e.to_string())?);
-    Ok(())
-}
-
-fn cmd_log(uc: &GitUseCase<GitAdapter>, dir: &Path, rest: &[String]) -> Result<(), String> {
-    let n = rest
-        .first()
-        .and_then(|s| s.parse::<usize>().ok())
-        .unwrap_or(20);
-    for line in uc.log(dir, n).map_err(|e| e.to_string())? {
-        println!("{line}");
-    }
-    Ok(())
-}
-
-fn cmd_branch(
-    uc: &GitUseCase<GitAdapter>,
-    dir: &Path,
-    rest: &[String],
-    json: bool,
-) -> Result<(), String> {
-    match rest.first().map(String::as_str) {
-        Some("new") => need(&rest[1..], "name").and_then(|n| k(uc.create_branch(dir, n))),
-        _ => {
-            let branches = uc.branches(dir).map_err(|e| e.to_string())?;
-            if json {
-                let v: Vec<serde_json::Value> = branches
-                    .iter()
-                    .map(|(n, h)| serde_json::json!({"name": n, "head": h}))
-                    .collect();
-                println!("{}", serde_json::Value::Array(v));
-            } else {
-                for (name, head) in branches {
-                    println!("{}{name}", if head { "* " } else { "  " });
-                }
-            }
-            Ok(())
-        }
-    }
-}
-
-fn cmd_stash(uc: &GitUseCase<GitAdapter>, dir: &Path, rest: &[String]) -> Result<(), String> {
-    match rest.first().map(String::as_str) {
-        None | Some("list") => {
-            for s in uc.stash_list(dir).map_err(|e| e.to_string())? {
-                println!("{s}");
-            }
-            Ok(())
-        }
-        Some("push") => {
-            let msg = rest.get(1..).map(|r| r.join(" ")).unwrap_or_default();
-            k(uc.stash_push(dir, &msg))
-        }
-        Some("pop") => k(uc.stash_pop(dir)),
-        Some("drop") => k(uc.stash_drop(dir)),
-        Some(other) => Err(format!("unknown stash subcommand: {other}")),
-    }
+/// Borrow `args` as `&str` slice for `run_git`.
+pub(crate) fn refs(args: &[String]) -> Vec<&str> {
+    args.iter().map(String::as_str).collect()
 }
 
 pub fn print_help() {
@@ -249,18 +172,28 @@ pub fn print_help() {
          \n\
          USAGE:\n    \
          cli-git [tui] [path] [--data-dir <dir>]   interactive TUI (default)\n    \
-         cli-git <cmd> [args] [--dir <path>] [--json]\n\
+         cli-git [--dir <path>] [--data-dir <dir>] <cmd> [args] [--json]\n\
          \n\
          COMMANDS:\n    \
          status [--json]          branch + changed files\n    \
-         diff [path]              unified diff (path optional)\n    \
+         diff [<rev>...] [--staged] [--stat] [path]\n    \
          log [n]                  recent commits (default 20)\n    \
+         show <rev> [--stat]      commit message + diff\n    \
+         blame <path> [--json]    per-line blame\n    \
+         restore <path> [--staged] [--worktree]\n    \
          branch [new <name>]      list branches / create\n    \
          checkout <name>          switch branch\n    \
          commit <message>         commit staged changes\n    \
          push | fetch | pull      remote ops\n    \
          stash [list|push [msg]|pop|drop]\n    \
-         tags                     list tags\n    \
+         tag [-l] [<name>]        list / create (lightweight)\n    \
+         tag -a <name> [-m msg]   annotated tag\n    \
+         tag -d <name>            delete tag\n    \
+         remote [-v]              list remotes\n    \
+         remote add <n> <url>     add remote\n    \
+         remote remove <name>     remove remote\n    \
+         clean [-n] [-f] [-d]     remove untracked (dry-run default, -f to delete)\n    \
+         bisect start|good [rev]|bad [rev]|reset\n    \
          repo                     print repo root\n\
          \n\
          FLAGS:\n    \

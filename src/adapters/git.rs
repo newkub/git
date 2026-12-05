@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::application::ports::GitOps;
-use crate::domain::git::GitReport;
+use crate::domain::git::{BlameLine, GitReport};
 use crate::shared::kernel::{Error, Result};
 
 /// Git operations via `wrikka-git`.
@@ -102,6 +102,14 @@ impl GitOps for GitAdapter {
 
     fn blame(&self, dir: &Path, path: &str) -> Result<Vec<String>> {
         map(wrikka_git::Git::new().blame(dir, path))
+    }
+
+    fn blame_lines(&self, dir: &Path, path: &str) -> Result<Vec<BlameLine>> {
+        map(wrikka_git::Git::new().blame_porcelain(dir, path))
+    }
+
+    fn run_git(&self, dir: &Path, args: &[&str]) -> Result<String> {
+        map(wrikka_git::Git::new().run(dir, args))
     }
 
     fn file_history(&self, dir: &Path, path: &str, count: usize) -> Result<Vec<String>> {

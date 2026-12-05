@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::domain::git::GitReport;
+use crate::domain::git::{BlameLine, GitReport};
 use crate::shared::kernel::Result;
 
 /// Git repository operations for the Git dashboard.
@@ -70,6 +70,14 @@ pub trait GitOps: Send + Sync {
 
     /// Per-line blame: `author │ content` for the first ~300 lines.
     fn blame(&self, dir: &Path, path: &str) -> Result<Vec<String>>;
+
+    /// Per-line blame entries (`git blame --porcelain`, parsed).
+    fn blame_lines(&self, dir: &Path, path: &str) -> Result<Vec<BlameLine>>;
+
+    /// Raw `git` invocation returning stdout — for arg-shaped commands
+    /// (tag/remote/bisect/clean/show/diff variants) that don't warrant a
+    /// dedicated port method.
+    fn run_git(&self, dir: &Path, args: &[&str]) -> Result<String>;
 
     /// Discard worktree changes for `path` (`git restore`).
     fn restore(&self, dir: &Path, path: &str) -> Result<()>;
