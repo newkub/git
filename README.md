@@ -1,4 +1,4 @@
-# cli-git
+# git
 
 A git dashboard — interactive ratatui TUI plus a scriptable CLI over the shared `wrikka-git` crate. Clean architecture.
 
@@ -8,7 +8,7 @@ A git dashboard — interactive ratatui TUI plus a scriptable CLI over the share
 
 Status, diff, log, branches, remotes, stash, tags, bisect — from TUI or one-shot commands.
 
-`cli-git` wraps `wrikka-git` (a shared git CLI wrapper) behind clean-architecture ports: bare `cli-git` opens a ratatui dashboard, subcommands emit text or `--json` for scripting. Requires `git` on PATH.
+`git` wraps `wrikka-git` (a shared git CLI wrapper) behind clean-architecture ports: bare `git` opens a ratatui dashboard, subcommands emit text or `--json` for scripting. Requires `git` on PATH.
 
 ## Features
 
@@ -32,7 +32,7 @@ argv ──► cli::dispatch ──► Outcome::Interactive → presentation::tu
                                                               │ port GitOps
                                                               ▼
                                                     adapters::git → wrikka-git → git CLI
-data dir: settings.json   (CLI_GIT_HOME, default ~/cli-git)
+data dir: settings.json   (GIT_HOME, default ~/git)
 ```
 
 ## Get Started
@@ -40,9 +40,9 @@ data dir: settings.json   (CLI_GIT_HOME, default ~/cli-git)
 Prerequisites — Rust 1.70+ (`rustup`), `git` on PATH; verify with `cargo --version` and `git --version`.
 
 ```bash
-git clone https://github.com/wrikka/cli-git && cd cli-git
+git clone https://github.com/wrikka/git && cd git
 cargo build --release
-./target/release/cli-git status --json
+./target/release/git status --json
 ```
 
 Expected: JSON status of the current repository (run inside a git repo).
@@ -54,29 +54,29 @@ Subcommands for scripting; bare invocation for the TUI.
 ### TUI
 
 ```bash
-cli-git              # interactive dashboard
-cli-git tui [path]   # start at a repo path
+git              # interactive dashboard
+git tui [path]   # start at a repo path
 ```
 
 ### CLI
 
 ```bash
-cli-git status [--json]
-cli-git diff [<rev>...] [--staged] [--stat] [path]
-cli-git log [n]                     # default 20
-cli-git show <rev> [--stat]
-cli-git blame <path> [--json]
-cli-git restore <path> [--staged] [--worktree]
-cli-git branch [new <name>]
-cli-git checkout <name>
-cli-git commit <message>
-cli-git push | fetch | pull
-cli-git stash [list|push [msg]|pop|drop]
-cli-git tag [-l] [<name>] | tag -a <name> [-m msg] | tag -d <name>
-cli-git remote [-v] | remote add <n> <url> | remote remove <name>
-cli-git clean [-n] [-f] [-d]        # dry-run default, -f to delete
-cli-git bisect start|good [rev]|bad [rev]|reset
-cli-git repo                        # print repo root
+git status [--json]
+git diff [<rev>...] [--staged] [--stat] [path]
+git log [n]                     # default 20
+git show <rev> [--stat]
+git blame <path> [--json]
+git restore <path> [--staged] [--worktree]
+git branch [new <name>]
+git checkout <name>
+git commit <message>
+git push | fetch | pull
+git stash [list|push [msg]|pop|drop]
+git tag [-l] [<name>] | tag -a <name> [-m msg] | tag -d <name>
+git remote [-v] | remote add <n> <url> | remote remove <name>
+git clean [-n] [-f] [-d]        # dry-run default, -f to delete
+git bisect start|good [rev]|bad [rev]|reset
+git repo                        # print repo root
 ```
 
 ## Configuration
@@ -85,7 +85,7 @@ Global flags and the data dir.
 
 | Variable / file | Required | Purpose |
 |---|---|---|
-| `--data-dir <dir>` / `CLI_GIT_HOME` | no | Data directory (default `~/cli-git`) |
+| `--data-dir <dir>` / `GIT_HOME` | no | Data directory (default `~/git`) |
 | `--dir <path>` | no | Repository directory for commands |
 | `<data>/settings.json` | no | Key→value settings |
 | `--json` | no | Machine-readable output (global) |
@@ -102,12 +102,12 @@ Agent-facing contract for contributors.
 
 Subcommands and flags.
 
-### `cli-git <command>`
+### `git <command>`
 
 | API | Option | Description |
 |---|---|---|
-| `cli-git <command>` | `--` | `tui`, `status`, `diff`, `log`, `show`, `blame`, `restore`, `branch`, `checkout`, `commit`, `push`, `fetch`, `pull`, `stash`, `tag`, `tags`, `remote`, `clean`, `bisect`, `repo` |
-| | `--data-dir <dir>` | Data dir (env `CLI_GIT_HOME`, default `~/cli-git`) |
+| `git <command>` | `--` | `tui`, `status`, `diff`, `log`, `show`, `blame`, `restore`, `branch`, `checkout`, `commit`, `push`, `fetch`, `pull`, `stash`, `tag`, `tags`, `remote`, `clean`, `bisect`, `repo` |
+| | `--data-dir <dir>` | Data dir (env `GIT_HOME`, default `~/git`) |
 | | `--dir <path>` | Repository directory |
 | | `--json` | Machine-readable output (global) |
 | | `diff <rev>...` | Diff; `--staged`, `--stat`, optional path |
@@ -136,7 +136,7 @@ Documentation and project files.
 ## Development
 
 ```bash
-git clone https://github.com/wrikka/cli-git && cd cli-git
+git clone https://github.com/wrikka/git && cd git
 cargo check
 cargo test
 cargo clippy --all-targets

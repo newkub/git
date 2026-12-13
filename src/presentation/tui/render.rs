@@ -38,7 +38,7 @@ impl GitApp {
         let area = centered(frame.area(), 64, 18);
         Clear.render(area, frame.buffer_mut());
         let block = ratatui::widgets::Block::bordered()
-            .title(" cli-git help ")
+            .title(" git help ")
             .border_style(Style::new().fg(self.theme.border));
         let inner = block.inner(area);
         block.render(area, frame.buffer_mut());

@@ -1,6 +1,6 @@
-//! Data-dir resolution — single source for where cli-git stores state.
+//! Data-dir resolution — single source for where git stores state.
 //!
-//! Priority: explicit `--data-dir` > `CLI_GIT_HOME` env > `~/cli-git`.
+//! Priority: explicit `--data-dir` > `GIT_HOME` env > `~/git`.
 //! Settings live in `<data>/settings.json`.
 
 use std::path::{Path, PathBuf};
@@ -13,12 +13,12 @@ pub fn data_dir(flag: Option<&Path>) -> PathBuf {
             return d.to_path_buf();
         }
     }
-    if let Ok(d) = std::env::var("CLI_GIT_HOME") {
+    if let Ok(d) = std::env::var("GIT_HOME") {
         if !d.trim().is_empty() {
             return PathBuf::from(d);
         }
     }
-    home_dir().join("cli-git")
+    home_dir().join("git")
 }
 
 /// `$HOME` on unix, `%USERPROFILE%` on Windows, `.` as last resort.

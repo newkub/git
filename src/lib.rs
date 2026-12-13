@@ -1,4 +1,4 @@
-//! # `cli-git`
+//! # `git`
 //!
 //! Standalone git dashboard — ratatui TUI + non-interactive subcommands.
 //! Clean Architecture: `domain` → `application` (use cases + ports) →

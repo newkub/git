@@ -1,23 +1,23 @@
 [package]
-name = "cli-git"
-description = "Wrikka cli-git — standalone terminal tool (ratatui + clean arch)"
+name = "git"
+description = "Wrikka git — standalone terminal tool (ratatui + clean arch)"
 edition = "2021"
 version = "0.1.0"
 authors = ["Wrikka Team"]
 license = "MIT"
-repository = "https://github.com/wrikka/cli-git"
-homepage = "https://github.com/wrikka/cli-git"
+repository = "https://github.com/wrikka/git"
+homepage = "https://github.com/wrikka/git"
 rust-version = "1.70"
 readme = "README.md"
-keywords = ["cli-git", "ratatui", "file-manager", "git", "terminal"]
+keywords = ["git", "ratatui", "file-manager", "terminal"]
 categories = ["command-line-utilities"]
 
 [lib]
-name = "cli_git"
+name = "git"
 path = "src/lib.rs"
 
 [[bin]]
-name = "cli-git"
+name = "git"
 path = "src/main.rs"
 
 [dependencies]

@@ -3,8 +3,8 @@
 
 use std::path::Path;
 
-use cli_git::adapters::git::GitAdapter;
-use cli_git::application::git::GitUseCase;
+use git::adapters::git::GitAdapter;
+use git::application::git::GitUseCase;
 
 use super::{k, need, refs};
 
@@ -121,7 +121,7 @@ pub(super) fn cmd_show(uc: &Uc, dir: &Path, rest: &[String]) -> Result<(), Strin
             }
         }
     }
-    let rev = rev.ok_or("usage: cli-git show <rev> [--stat]")?;
+    let rev = rev.ok_or("usage: git show <rev> [--stat]")?;
     let mut args = vec!["show".to_string()];
     if stat {
         args.push("--stat".into());
@@ -177,7 +177,7 @@ pub(super) fn cmd_restore(uc: &Uc, dir: &Path, rest: &[String]) -> Result<(), St
             }
         }
     }
-    let path = path.ok_or("usage: cli-git restore <path> [--staged] [--worktree]")?;
+    let path = path.ok_or("usage: git restore <path> [--staged] [--worktree]")?;
     let mut args = vec!["restore".to_string()];
     if staged {
         args.push("--staged".into());
@@ -394,7 +394,7 @@ pub(super) fn cmd_bisect(uc: &Uc, dir: &Path, rest: &[String]) -> Result<(), Str
             git_out(uc, dir, &refs(&args)).map(|_| ())
         }
         Some(other) => Err(format!("unknown bisect subcommand: {other}")),
-        None => Err("usage: cli-git bisect start|good [rev]|bad [rev]|reset".into()),
+        None => Err("usage: git bisect start|good [rev]|bad [rev]|reset".into()),
     }
 }
 

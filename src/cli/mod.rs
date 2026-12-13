@@ -1,4 +1,4 @@
-//! Non-interactive subcommands for `cli-git`.
+//! Non-interactive subcommands for `git`.
 //!
 //! All commands go through the `GitOps` port (`GitUseCase`) so the CLI
 //! and the TUI share the same adapter layer.
@@ -10,8 +10,8 @@ mod cmds;
 
 use std::path::PathBuf;
 
-use cli_git::adapters::git::GitAdapter;
-use cli_git::application::git::GitUseCase;
+use git::adapters::git::GitAdapter;
+use git::application::git::GitUseCase;
 
 /// Result of dispatching CLI args.
 pub enum Outcome {
@@ -67,9 +67,9 @@ fn parse(args: &[String]) -> Result<Args, String> {
 /// Dispatch argv (after binary name). No args / `tui` → interactive.
 pub fn dispatch(args: &[String]) -> Result<Outcome, String> {
     let a = parse(args)?;
-    let data_dir = cli_git::application::paths::data_dir(a.data_dir.as_deref());
+    let data_dir = git::application::paths::data_dir(a.data_dir.as_deref());
 
-    // `cli-git` or `cli-git tui [path]` → TUI.
+    // `git` or `git tui [path]` → TUI.
     if a.positional.is_empty() || a.positional[0] == "tui" {
         let mut cwd = a.dir.clone();
         if let Some(p) = a.positional.get(1) {
@@ -108,7 +108,7 @@ fn run(
         "commit" => {
             let msg = rest.join(" ");
             if msg.trim().is_empty() {
-                Err("usage: cli-git commit <message>".into())
+                Err("usage: git commit <message>".into())
             } else {
                 k(uc.commit(dir, msg.trim()))
             }
@@ -150,7 +150,7 @@ fn run(
 }
 
 /// Map kernel errors to CLI string errors.
-pub(crate) fn k<T>(r: cli_git::shared::kernel::Result<T>) -> Result<T, String> {
+pub(crate) fn k<T>(r: git::shared::kernel::Result<T>) -> Result<T, String> {
     r.map_err(|e| e.to_string())
 }
 
@@ -168,11 +168,11 @@ pub(crate) fn refs(args: &[String]) -> Vec<&str> {
 
 pub fn print_help() {
     eprintln!(
-        "cli-git — git dashboard (TUI + CLI)\n\
+        "git — git dashboard (TUI + CLI)\n\
          \n\
          USAGE:\n    \
-         cli-git [tui] [path] [--data-dir <dir>]   interactive TUI (default)\n    \
-         cli-git [--dir <path>] [--data-dir <dir>] <cmd> [args] [--json]\n\
+         git [tui] [path] [--data-dir <dir>]   interactive TUI (default)\n    \
+         git [--dir <path>] [--data-dir <dir>] <cmd> [args] [--json]\n\
          \n\
          COMMANDS:\n    \
          status [--json]          branch + changed files\n    \
@@ -197,7 +197,7 @@ pub fn print_help() {
          repo                     print repo root\n\
          \n\
          FLAGS:\n    \
-         --data-dir <dir>         data dir (env CLI_GIT_HOME, default ~/cli-git)\n    \
+         --data-dir <dir>         data dir (env GIT_HOME, default ~/git)\n    \
          --dir <path>             repo dir (default: cwd)\n    \
          --json / -j              machine-readable output"
     );
