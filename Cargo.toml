@@ -23,7 +23,10 @@ path = "src/main.rs"
 [dependencies]
 ratatui = "0.30.2"
 crossterm = "0.29.0"
-ratatui-ui = { path = "../packages/packages/rs-lib-ratatui-ui" }
-wrikka-git = { path = "../packages/packages/rs-lib-git" }
+ratatui-ui = { path = "../../packages/rs-lib-ratatui-ui" }
+wrikka-git = { path = "../../packages/rs-lib-git" }
 thiserror = "2.0.18"
 serde_json = "1.0.150"
+
+# Standalone crate — opt out of the platform root (empty virtual) workspace.
+[workspace]
