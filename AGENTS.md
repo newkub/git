@@ -23,10 +23,9 @@ CLI over the shared `wrikka-git` crate, clean architecture. See
 ## Rules
 
 - Keep the clean-architecture layering; `domain/` stays pure.
-- Known gap (deps audit, `.agents/reports/deps-audit.md`):
-  `ratatui-ui` and `wrikka-git` path deps point at
-  `../packages/packages/rs-lib-*`, which does not exist — the crate
-  cannot build until the rs-lib sources land or the deps are removed.
+- Path deps resolve to `../../packages/rs-lib-*` inside the platform
+  checkout — a standalone clone cannot build. `src/mcp/` is the MCP
+  stdio server (`git mcp`, JSON-RPC 2.0 over stdio).
 
 ## Expected Outcome
 

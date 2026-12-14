@@ -82,6 +82,10 @@ pub fn dispatch(args: &[String]) -> Result<Outcome, String> {
     let dir = a.dir.as_path();
     let cmd = a.positional[0].as_str();
     let rest = &a.positional[1..];
+    if cmd == "mcp" {
+        git::mcp::serve()?;
+        return Ok(Outcome::Done(0));
+    }
     let code = run(&uc, dir, cmd, rest, a.json);
     Ok(Outcome::Done(code))
 }
