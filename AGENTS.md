@@ -29,4 +29,4 @@ CLI over the shared `wrikka-git` crate, clean architecture. See
 
 ## Expected Outcome
 
-- `cargo test` green once the broken path deps above are resolved.
+- `cargo test` green inside the platform checkout.
